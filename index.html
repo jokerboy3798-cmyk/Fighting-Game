@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Mobile 3D Fighter</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<style>
+body { margin:0; overflow:hidden; background:black; }
+button {
+  font-size:16px;
+  padding:14px;
+  border-radius:50%;
+  border:none;
+  background:rgba(255,255,255,0.2);
+  color:white;
+}
+#ui {
+  position:absolute; top:10px; width:100%; text-align:center; color:white; z-index:10;
+}
+#controls {
+  position:absolute; bottom:10px; width:100%; display:flex; justify-content:space-between; z-index:10;
+}
+#left { margin-left:10px; }
+#right { margin-right:10px; display:flex; gap:10px; }
+</style>
+</head>
+
+<body>
+<div id="ui">
+  <h3 id="status">Round 1</h3>
+</div>
+
+<div id="controls">
+  <div id="left">
+    <button ontouchstart="move(-1)">⬅️</button>
+    <button ontouchstart="move(1)">➡️</button>
+  </div>
+  <div id="right">
+    <button ontouchstart="punch()">👊</button>
+    <button ontouchstart="kick()">🦵</button>
+    <button ontouchstart="block()">🛡️</button>
+    <button ontouchstart="special()">⚡</button>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.min.js"></script>
+
+<script>
+let scene, camera, renderer;
+let player, enemy;
+let pHP=100, eHP=100;
+let combo=0, round=1;
+let blocking=false;
+
+init();
+animate();
+aiLoop();
+
+function init(){
+  scene=new THREE.Scene();
+  camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,0.1,100);
+  renderer=new THREE.WebGLRenderer({antialias:true});
+  renderer.setSize(innerWidth,innerHeight);
+  document.body.appendChild(renderer.domElement);
+
+  const light=new THREE.DirectionalLight(0xffffff,1);
+  light.position.set(0,10,10);
+  scene.add(light);
+
+  const floor=new THREE.Mesh(
+    new THREE.PlaneGeometry(50,50),
+    new THREE.MeshStandardMaterial({color:0x222222})
+  );
+  floor.rotation.x=-Math.PI/2;
+  scene.add(floor);
+
+  player=humanoid(0xff4444);
+  enemy=humanoid(0x44ff44);
+  enemy.position.x=5;
+  scene.add(player,enemy);
+
+  camera.position.set(0,6,10);
+  camera.lookAt(0,2,0);
+}
+
+function humanoid(color){
+  const group=new THREE.Group();
+  const mat=new THREE.MeshStandardMaterial({color});
+  const body=new THREE.Mesh(new THREE.BoxGeometry(1,2,0.6),mat);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(0.4),mat);
+  head.position.y=1.5;
+  group.add(body,head);
+  group.position.y=1;
+  return group;
+}
+
+function animate(){
+  requestAnimationFrame(animate);
+  renderer.render(scene,camera);
+}
+
+function move(dir){
+  player.position.x+=dir*0.4;
+}
+
+function hitEffect(pos){
+  const spark=new THREE.Mesh(
+    new THREE.SphereGeometry(0.2),
+    new THREE.MeshStandardMaterial({color:0xffff00})
+  );
+  spark.position.copy(pos);
+  scene.add(spark);
+  setTimeout(()=>scene.remove(spark),200);
+}
+
+function punch(){
+  if(player.position.distanceTo(enemy.position)<2){
+    if(!blocking){
+      eHP-=5;
+      combo++;
+      hitEffect(enemy.position);
+    }
+    check();
+  }
+}
+
+function kick(){
+  if(player.position.distanceTo(enemy.position)<2){
+    if(!blocking){
+      eHP-=8;
+      combo++;
+      hitEffect(enemy.position);
+    }
+    check();
+  }
+}
+
+function block(){
+  blocking=true;
+  setTimeout(()=>blocking=false,500);
+}
+
+function special(){
+  if(combo>=3 && player.position.distanceTo(enemy.position)<3){
+    eHP-=20;
+    combo=0;
+    hitEffect(enemy.position);
+    check();
+  }
+}
+
+function aiLoop(){
+  setInterval(()=>{
+    if(eHP<=0||pHP<=0)return;
+
+    let d=enemy.position.distanceTo(player.position);
+
+    if(d>2){
+      enemy.position.x-=0.3;
+    }else{
+      if(Math.random()<0.5){
+        if(!blocking)pHP-=6;
+        hitEffect(player.position);
+      }else{
+        enemy.position.x+=0.5;
+      }
+      check();
+    }
+  },700);
+}
+
+function check(){
+  if(eHP<=0||pHP<=0){
+    if(eHP<=0)round++;
+    pHP=100; eHP=100;
+    enemy.position.x=5;
+    document.getElementById("status").innerText="Round "+round;
+  }
+}
+</script>
+</body>
+</html>
